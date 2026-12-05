@@ -1,4 +1,7 @@
-"""Device adapters. Each module exposes KEY, LABEL, detect(dev, app), info(dev, app), action(dev, app, act, params)."""
+"""Device adapters. Each module exposes KEY, LABEL, detect(dev, app), info(dev, app), action(dev, app, act, params).
+
+New adapters are welcome — see CONTRIBUTING.md, then import the module here and append it to ALL.
+"""
 from . import airplay, chromecast, dlna, kasa, printer, roku, router, samsung, sonos, thismac
 from ..config import adapter_enabled
 

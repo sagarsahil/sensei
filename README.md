@@ -137,6 +137,18 @@ Cloud-only devices (Blink, myQ, Nest, Echo) are identified and monitored but can
 
 `⌘K` or `/` search · `r` rescan · `d` dashboard · `l` devices · `m` map · `s` security · `a` activity · `Esc` close
 
+## Contributing
+
+**PRs are welcome — especially new device adapters.** If you own gear Sensei can only identify today (Hue, Shelly, Home Assistant, Denon, Synology, …), teaching it a local control protocol is the highest-impact contribution.
+
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for how to add an adapter (`detect` / `info` / `action`), register it, and open a pull request.
+
+```text
+https://github.com/sagarsahil/sensei/pulls
+```
+
+Please never commit `data/state.json` or other personal network data.
+
 ## License
 
 Use and share freely for personal and educational use. Keep other people's network data private.

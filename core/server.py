@@ -268,6 +268,10 @@ def make_handler(app, token, port, bind="127.0.0.1"):
 
 def serve(app, port, bind="127.0.0.1"):
     token = secrets.token_urlsafe(24)
+    # Bind first so port=0 (ephemeral) gets a real port before Host allow-listing.
     httpd = ThreadingHTTPServer((bind, port), make_handler(app, token, port, bind=bind))
+    actual_port = httpd.server_address[1]
+    if actual_port != port:
+        httpd.RequestHandlerClass = make_handler(app, token, actual_port, bind=bind)
     httpd.daemon_threads = True
     return httpd

@@ -80,8 +80,23 @@ python3 sensei.py --no-browser
 
 Open `http://127.0.0.1:8765`, scan, open your device, exercise Controls. Confirm the adapter can be disabled via `config.json` → `adapters.yourdevice: false`.
 
+## Tests (required before merge)
+
+Sensei uses the **Python standard library** `unittest` suite — no pytest install needed.
+
+```bash
+python3 run_tests.py
+# or
+python3 -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the same suite on **Linux, macOS, and Windows** for every PR to `main`. Please run tests locally before opening a PR; CI must be green to merge.
+
+When you add an adapter, extend tests if you introduce shared helpers or classification rules. At minimum, registry tests will already assert your module exports `KEY` / `LABEL` / `detect` / `info` / `action` and is listed in `config.example.json`.
+
 ## Pull request checklist
 
+- [ ] `python3 run_tests.py` passes
 - [ ] Adapter (or change) works against a real device when possible
 - [ ] Registered in `ALL` + `config.example.json` / config defaults
 - [ ] No secrets, `state.json`, or home-network dumps

@@ -137,11 +137,19 @@ Cloud-only devices (Blink, myQ, Nest, Echo) are identified and monitored but can
 
 `⌘K` or `/` search · `r` rescan · `d` dashboard · `l` devices · `m` map · `s` security · `a` activity · `Esc` close
 
+## Tests
+
+```bash
+python3 run_tests.py
+```
+
+Stdlib only (no pytest). CI runs this on Linux, macOS, and Windows for every PR to `main`.
+
 ## Contributing
 
 **PRs are welcome — especially new device adapters.** If you own gear Sensei can only identify today (Hue, Shelly, Home Assistant, Denon, Synology, …), teaching it a local control protocol is the highest-impact contribution.
 
-See **[CONTRIBUTING.md](CONTRIBUTING.md)** for how to add an adapter (`detect` / `info` / `action`), register it, and open a pull request.
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for how to add an adapter (`detect` / `info` / `action`), run tests, and open a pull request.
 
 ```text
 https://github.com/sagarsahil/sensei/pulls

@@ -32,3 +32,6 @@ Thumbs.db
 *.log
 network-export.json
 network-report.html
+
+# Local gh auth sandbox
+.gh-config/

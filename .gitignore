@@ -1,0 +1,34 @@
+# Local runtime data (devices, tokens, scans, vendor DB) — never commit
+data/*
+!data/.gitkeep
+!data/README.md
+
+# Local config overrides (tracked template is config.example.json)
+config.json
+config.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Temp / exports
+*.tmp
+*.log
+network-export.json
+network-report.html

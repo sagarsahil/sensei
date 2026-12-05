@@ -1,0 +1,38 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8765,
+  "open_browser": true,
+  "scan_on_start": true,
+  "data_dir": null,
+  "iface": null,
+  "cidr_override": null,
+  "monitoring": true,
+  "notify_new_devices": true,
+  "theme": "dark",
+  "scan": {
+    "interval_min": 15,
+    "presence_interval_sec": 60,
+    "quick_ports": true,
+    "ping_workers": 96,
+    "port_workers": 64,
+    "mdns_seconds": 3.5,
+    "ssdp_seconds": 3.0,
+    "max_subnet_hosts": 1024
+  },
+  "limits": {
+    "max_events": 1000,
+    "max_history": 720
+  },
+  "adapters": {
+    "samsung": true,
+    "sonos": true,
+    "airplay": true,
+    "dlna": true,
+    "roku": true,
+    "kasa": true,
+    "printer": true,
+    "router": true,
+    "chromecast": true,
+    "thismac": true
+  }
+}

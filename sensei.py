@@ -7,8 +7,6 @@ Run:  python3 sensei.py            (opens http://127.0.0.1:8765)
 """
 import argparse
 import os
-import resource
-import subprocess
 import sys
 import threading
 
@@ -16,15 +14,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from core import util  # noqa: E402
 from core.config import load_config  # noqa: E402
-
-
-def _open_browser(url):
-    if sys.platform == "darwin":
-        subprocess.run(["open", url], check=False)
-    elif sys.platform.startswith("linux"):
-        subprocess.run(["xdg-open", url], check=False)
-    else:
-        subprocess.run(["open", url], check=False)
 
 
 def main():
@@ -48,21 +37,16 @@ def main():
     util.set_data_dir(cfg["data_dir"])
 
     # Import after data_dir is set so Store/printer paths resolve correctly.
+    from core import platform as osplat  # noqa: E402
     from core.app import App  # noqa: E402
     from core.server import serve  # noqa: E402
 
-    if sys.platform != "darwin":
-        print(
-            "Sensei currently targets macOS (dns-sd, arp, ipconfig).\n"
-            "Linux/Windows support is planned; discovery may fail on this platform.",
-            flush=True,
-        )
-
-    # Port fingerprinting opens many sockets at once.
-    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    # Raise open-file limit when the platform supports it (helps port fingerprinting).
     try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
         resource.setrlimit(resource.RLIMIT_NOFILE, (min(4096, hard), hard))
-    except (ValueError, OSError):
+    except (ImportError, ValueError, OSError):
         pass
 
     app = App(cfg)
@@ -75,12 +59,17 @@ def main():
         )
 
     url = f"http://{cfg['bind']}:{cfg['port']}/"
-    print(f"\n  Sensei is running at {url}\n  Data: {cfg['data_dir']}\n  Press Ctrl+C to stop.\n", flush=True)
+    print(
+        f"\n  Sensei is running at {url}\n"
+        f"  Platform: {osplat.platform_id()} · Data: {cfg['data_dir']}\n"
+        f"  Press Ctrl+C to stop.\n",
+        flush=True,
+    )
     if cfg["scan_on_start"]:
         app.start_scan("startup")
     app.start_monitor()
     if cfg["open_browser"]:
-        threading.Timer(0.6, lambda: _open_browser(url)).start()
+        threading.Timer(0.6, lambda: osplat.open_browser(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

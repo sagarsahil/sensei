@@ -7,7 +7,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from . import adapters, discovery, security
+from . import adapters, discovery, platform as osplat, security
 from .adapters import kasa as kasa_adapter
 from .classify import TYPES, classify, display_name
 from .config import DEFAULTS, ui_defaults
@@ -34,6 +34,9 @@ class App:
         self.tools = Tools()
         self.cache = {}
         self.network = self.store.data.get("network") or {}
+        self.network.setdefault("platform", osplat.platform_id())
+        self.network.setdefault("hostLabel", osplat.host_label())
+        self.network.setdefault("mdnsAvailable", osplat.mdns_available())
         self.media = MediaShare(self.network["ip"]) if self.network.get("ip") else None
         self.scan_lock = threading.Lock()
         self.scan_state = {"running": False, "stage": None, "progress": 0, "label": ""}
@@ -139,6 +142,9 @@ class App:
             arp = discovery.arp_table()
             # macOS hides the ARP table from some Python builds (e.g. Anaconda) for privacy.
             net["arpAvailable"] = bool(arp)
+            net["mdnsAvailable"] = osplat.mdns_available()
+            net["platform"] = osplat.platform_id()
+            net["hostLabel"] = osplat.host_label()
             self._progress("names")
             names = discovery.reverse_dns(list(arp) + [net["ip"]])
             self._progress("bonjour")

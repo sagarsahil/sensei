@@ -1,13 +1,13 @@
-"""Network discovery primitives. macOS-focused (uses route, ipconfig, arp, dns-sd)."""
+"""Network discovery primitives. OS details live in core.platform; SSDP/ports are portable."""
 import ipaddress
-import re
 import socket
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
-from .util import html_title, http, norm_mac, pmap, run, run_for, strip_ns, with_timeout
+from . import platform as osplat
+from .util import html_title, http, pmap, strip_ns, with_timeout
 
 # Ports checked on every device during a scan, with friendly names.
 QUICK_PORTS = {
@@ -44,49 +44,15 @@ def port_name(p):
     return QUICK_PORTS.get(p) or DEEP_PORT_NAMES.get(p) or ""
 
 
-# ---------------------------------------------------------------- local network
+# ---------------------------------------------------------------- local network (OS-specific)
 
 def network_info(iface=None, cidr_override=None, max_subnet_hosts=1024):
-    route = run(["route", "-n", "get", "default"])
-    gw = re.search(r"gateway: (\S+)", route)
-    detected = re.search(r"interface: (\S+)", route)
-    iface = iface or (detected.group(1) if detected else "en0")
-    ip = run(["ipconfig", "getifaddr", iface]).strip()
-    mask = run(["ipconfig", "getoption", iface, "subnet_mask"]).strip() or "255.255.255.0"
-    if not ip:
-        raise RuntimeError(f"No IPv4 address on {iface}. Are you connected to a network?")
-    if cidr_override:
-        net = ipaddress.IPv4Network(cidr_override, strict=False)
-    else:
-        net = ipaddress.IPv4Network(f"{ip}/{mask}", strict=False)
-        if net.num_addresses > max_subnet_hosts:
-            net = ipaddress.IPv4Network(f"{ip}/24", strict=False)
-    ifc = run(["ifconfig", iface])
-    mac = re.search(r"ether ([0-9a-f:]{17})", ifc)
-    ssid = ""
-    out = run(["ipconfig", "getsummary", iface], timeout=5)
-    m = re.search(r"\bSSID : (.+)", out)
-    if m:
-        ssid = m.group(1).strip()
-    dns = sorted(set(re.findall(r"nameserver\[\d+\] : (\S+)", run(["scutil", "--dns"]))))
-    return {
-        "iface": iface,
-        "ip": ip,
-        "mask": mask,
-        "cidr": str(net),
-        "gateway": gw.group(1) if gw else None,
-        "mac": norm_mac(mac.group(1)) if mac else None,
-        "hostname": socket.gethostname().split(".")[0],
-        "computerName": run(["scutil", "--get", "ComputerName"]).strip(),
-        "ssid": ssid,
-        "dns": dns,
-    }
+    return osplat.network_info(iface=iface, cidr_override=cidr_override,
+                               max_subnet_hosts=max_subnet_hosts)
 
 
 def ping(ip, timeout_ms=800):
-    out = run(["ping", "-c", "1", "-W", str(timeout_ms), "-n", ip], timeout=3)
-    m = re.search(r"time=([\d.]+) ms", out)
-    return round(float(m.group(1)), 1) if m else None
+    return osplat.ping(ip, timeout_ms=timeout_ms)
 
 
 def ping_sweep(cidr, progress=None, workers=96):
@@ -109,19 +75,7 @@ def ping_sweep(cidr, progress=None, workers=96):
 
 
 def arp_table():
-    entries = {}
-    for line in run(["arp", "-an"]).splitlines():
-        m = re.match(r"\? \((\d+\.\d+\.\d+\.\d+)\) at ([0-9a-f:]+) on (\S+)(.*)", line)
-        if not m:
-            continue
-        mac = norm_mac(m.group(2))
-        if not mac or mac == "ff:ff:ff:ff:ff:ff" or mac.startswith("01:00:5e"):
-            continue
-        ip = m.group(1)
-        if ip.endswith(".255") or ip.startswith("224.") or ip.startswith("169.254."):
-            continue
-        entries[ip] = {"mac": mac, "permanent": "permanent" in m.group(4)}
-    return entries
+    return osplat.arp_table()
 
 
 def reverse_dns(ips):
@@ -132,83 +86,15 @@ def reverse_dns(ips):
     return {ip: n for ip, n in pmap(one, ips, 48) if n and n != ip}
 
 
-# ---------------------------------------------------------------- Bonjour / mDNS
-
-def _unescape_dns(s):
-    s = re.sub(r"\\(\d{3})", lambda m: chr(int(m.group(1))), s)
-    s = re.sub(r"\\(.)", r"\1", s)
-    # dns-sd emits UTF-8 bytes as \ddd escapes; repair mojibake if possible
-    try:
-        s = s.encode("latin-1").decode("utf-8")
-    except Exception:
-        pass
-    return s
-
+# ---------------------------------------------------------------- Bonjour / mDNS (OS-specific)
 
 def mdns_service_types(seconds=3.0):
-    out = run_for(["dns-sd", "-B", "_services._dns-sd._udp", "local."], seconds)
-    types = set()
-    for line in out.splitlines():
-        parts = line.split()
-        if len(parts) >= 7 and parts[1] == "Add":
-            proto = parts[5].replace(".local.", "").rstrip(".")
-            name = parts[6]
-            if name.startswith("_") and proto in ("_tcp", "_udp"):
-                types.add(f"{name}.{proto}")
-    return sorted(types)
-
-
-def _resolve_local(host, cache):
-    host = host.rstrip(".")
-    if host in cache:
-        return cache[host]
-
-    def go():
-        return socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
-
-    ip = with_timeout(go, 2.5)
-    cache[host] = ip
-    return ip
+    return osplat.mdns_service_types(seconds=seconds)
 
 
 def mdns_browse(types, seconds=3.5):
     """Returns list of {type,name,host,port,txt,ip} for every advertised instance."""
-
-    def zone(t):
-        return t, run_for(["dns-sd", "-Z", t, "local."], seconds)
-
-    records = {}
-    for t, out in pmap(zone, types, 24):
-        for line in out.splitlines():
-            if not line or line.startswith(";"):
-                continue
-            m = re.match(r"^(\S+)\s+(PTR|SRV|TXT)\s+(.*)$", line)
-            if not m:
-                continue
-            name, rtype, rest = m.groups()
-            if rtype == "PTR":
-                continue
-            inst = name[: -len(t) - 1] if name.endswith("." + t) else name
-            key = (t, inst)
-            rec = records.setdefault(key, {"type": t, "name": _unescape_dns(inst), "txt": {}})
-            if rtype == "SRV":
-                f = rest.split(";")[0].split()
-                if len(f) >= 4:
-                    rec["port"] = int(f[2])
-                    rec["host"] = f[3].rstrip(".")
-            else:
-                for v in re.findall(r'"((?:[^"\\]|\\.)*)"', rest):
-                    v = _unescape_dns(v)
-                    if "=" in v:
-                        k, _, val = v.partition("=")
-                        rec["txt"][k] = val
-                    elif v:
-                        rec["txt"][v] = True
-    cache = {}
-    recs = [r for r in records.values() if r.get("host")]
-    for r, ip in zip(recs, pmap(lambda r: _resolve_local(r["host"], cache), recs, 24)):
-        r["ip"] = ip
-    return [r for r in recs if r.get("ip")]
+    return osplat.mdns_browse(types, seconds=seconds)
 
 
 # ---------------------------------------------------------------- SSDP / UPnP

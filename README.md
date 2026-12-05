@@ -1,27 +1,52 @@
 # Sensei
 
-A local network manager for macOS: discovers every device on your network, identifies it, watches it, flags security problems, and lets you control the devices that speak a local protocol.
+A local network manager: discovers every device on your network, identifies it, watches it, flags security problems, and lets you control the devices that speak a local protocol.
 
 No third-party dependencies. Python 3 standard library + a small web UI.
 
-> **Platform:** macOS is supported today. Linux and Windows are planned (step 2).
+## Platforms
+
+| OS | Support | Notes |
+|---|---|---|
+| **macOS** | Full | Prefer `/usr/bin/python3` so the ARP table is readable. |
+| **Linux** | Full (best-effort mDNS) | Needs `ip`/`ping`. Install **Avahi** (`avahi-browse`) for Bonjour/mDNS names. |
+| **Windows** | Full (best-effort mDNS) | Needs Python 3. Install **Bonjour Print Services** for mDNS; otherwise ARP/UPnP/ports still work. |
+
+Host security posture: full on macOS; basic (firewall + listening ports) on Linux/Windows.
 
 ## Run
 
+**macOS**
+
 ```bash
 ./start.command
+# or
+./start.sh
+# or
+/usr/bin/python3 sensei.py
 ```
 
-or
+**Linux**
 
 ```bash
 ./start.sh
+# optional mDNS:
+# sudo apt install avahi-utils   # Debian/Ubuntu
+# sudo dnf install avahi-tools   # Fedora
 ```
 
-or
+**Windows**
 
-```bash
-/usr/bin/python3 sensei.py
+```bat
+start.bat
+```
+
+```powershell
+.\start.ps1
+```
+
+```bat
+python sensei.py
 ```
 
 It opens `http://127.0.0.1:8765`. Useful flags:
@@ -75,29 +100,28 @@ Fresh clones start empty: Sensei creates `data/state.json` on first run. Do not 
 
 | Area | Details |
 |---|---|
-| Discovery | Ping sweep, ARP table, reverse DNS, Bonjour/mDNS service browsing, UPnP/SSDP device descriptions, light TCP port fingerprint (~35 ports), HTTP titles, SSH banners. Runs in ~15 s on a /24. |
-| Identification | Device type, maker and model from all the evidence above, with the reasons shown. Override type, rename, tag and annotate any device. |
-| Dashboard | Online count, security score, public IP and router uptime, gateway latency, quick controls, device types, top findings, recent activity, slowest responders. |
-| Devices | Table or card view, type and status filters, search, sorting, JSON export. |
-| Map | Interactive radial map: router at the centre, extenders, devices grouped by type, new-device pulses, finding markers. Pan and zoom. |
-| Device drawer | Overview (identity, evidence, tags, notes), Controls, Ports, Services (Bonjour TXT records, UPnP), Activity (latency chart, presence strip, events), Tools (ping, traceroute, deep port scan, HTTP check, Wake-on-LAN). |
-| Security | Risky open ports (databases, Telnet, RDP, ADB…), router UPnP port forwards (with one-click removal), DNS checks, new and unidentified devices, this Mac's firewall, stealth mode, FileVault, SIP, Gatekeeper and exposed services. Score and grade. |
-| Monitoring | Background re-scans and presence pings, new-device / offline / back-online events, optional browser notifications. |
+| Discovery | Ping sweep, ARP/neighbor table, reverse DNS, mDNS/Bonjour (when available), UPnP/SSDP, light TCP port fingerprint (~35 ports), HTTP titles, SSH banners. |
+| Identification | Device type, maker and model from evidence, with reasons shown. Override type, rename, tag and annotate. |
+| Dashboard | Online count, security score, public IP and router uptime, gateway latency, quick controls, findings, activity. |
+| Devices | Table or card view, filters, search, sorting, JSON export. |
+| Map | Interactive radial map with pan and zoom. |
+| Security | Risky open ports, router UPnP forwards, DNS checks, new/unidentified devices, host firewall and listening services. |
+| Monitoring | Background re-scans and presence pings, optional browser notifications. |
 | Reports | Shareable HTML report and full JSON export. |
 
 ## Device controls
 
 | Device | Controls |
 |---|---|
-| Samsung Tizen TVs | Pair, full remote (D-pad, volume, channels, media keys, HDMI inputs, power), list and launch apps, open a URL in the TV browser, type text, Wake-on-LAN. |
-| Sonos | Now playing with artwork, play/pause/next/previous, volume, mute, join and leave groups, play an audio URL. |
-| AirPlay 1 (Apple TV 2/3) | Play a video URL, play a local video file, show a photo, pause/resume/stop/seek. |
-| DLNA renderers (TVs etc.) | Cast a media URL, transport, volume. |
-| Roku | Remote keys and app launcher. |
-| Printers (IPP) / scanners (eSCL) | Status, ink levels, test page, scan to PDF or JPEG. |
-| Router (UPnP IGD) | Public IP, uptime, port forwards with removal. |
-| TP-Link Kasa plugs | On/off, status light, reboot. |
-| This Mac | Security posture and listening services, with the Terminal commands to fix issues (Sensei never runs admin commands). |
+| Samsung Tizen TVs | Pair, remote, apps, URL, text, Wake-on-LAN |
+| Sonos | Playback, volume, groups, play URL |
+| AirPlay 1 (Apple TV 2/3) | Video/photo cast, transport |
+| DLNA renderers | Cast URL, transport, volume |
+| Roku | Remote keys and app launcher |
+| Printers (IPP) / scanners (eSCL) | Status, ink, test page, scan |
+| Router (UPnP IGD) | Public IP, uptime, port-forward removal |
+| TP-Link Kasa plugs | On/off, status light, reboot |
+| This computer | Host posture and listening services (Sensei never runs admin commands) |
 
 Cloud-only devices (Blink, myQ, Nest, Echo) are identified and monitored but can't be controlled locally.
 
@@ -106,7 +130,7 @@ Cloud-only devices (Blink, myQ, Nest, Echo) are identified and monitored but can
 - Listens on `127.0.0.1` only by default. Host and Origin headers are checked to block DNS rebinding and cross-site requests.
 - Every API call needs a random per-launch token embedded in the page.
 - Local files you choose to cast are served to the LAN on a separate port, at an unguessable URL, until you stop sharing or quit.
-- Actions that change something (power, removing port forwards, printing, scanning, rebooting) ask for confirmation.
+- Actions that change something ask for confirmation.
 - Data lives under `data/` (or `SENSEI_DATA_DIR`).
 
 ## Keyboard

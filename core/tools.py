@@ -1,7 +1,6 @@
 """Generic network tools and the temporary LAN media share."""
 import mimetypes
 import os
-import re
 import secrets
 import socket
 import threading
@@ -9,31 +8,17 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import platform as osplat
 from .discovery import EXTRA_DEEP_PORTS, QUICK_PORTS, http_probe, port_name, scan_ports
-from .util import norm_mac, run
+from .util import norm_mac
 
 
 def ping_stats(ip, count=5):
-    out = run(["ping", "-c", str(count), "-i", "0.3", "-W", "1000", "-n", ip], timeout=count * 2 + 5)
-    times = [float(t) for t in re.findall(r"time=([\d.]+) ms", out)]
-    loss = re.search(r"([\d.]+)% packet loss", out)
-    return {
-        "sent": count, "received": len(times),
-        "loss": float(loss.group(1)) if loss else 100.0,
-        "min": min(times) if times else None, "avg": round(sum(times) / len(times), 1) if times else None,
-        "max": max(times) if times else None, "samples": times,
-    }
+    return osplat.ping_stats(ip, count=count)
 
 
 def traceroute(ip):
-    out = run(["traceroute", "-n", "-w", "1", "-q", "1", "-m", "20", ip], timeout=60)
-    hops = []
-    for line in out.splitlines()[1:]:
-        m = re.match(r"\s*(\d+)\s+(\S+)(?:\s+([\d.]+) ms)?", line)
-        if m:
-            hops.append({"hop": int(m.group(1)), "ip": None if m.group(2) == "*" else m.group(2),
-                         "ms": float(m.group(3)) if m.group(3) else None})
-    return hops
+    return osplat.traceroute(ip)
 
 
 def deep_scan(ip):

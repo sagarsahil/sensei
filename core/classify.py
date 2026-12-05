@@ -58,7 +58,7 @@ def classify(dev, gateway=None):
     airplay_model = _txt(dev, "_airplay._tcp", "model") or _txt(dev, "_raop._tcp", "am") or ""
 
     if dev.get("isSelf"):
-        hit("computer", 100, "This Mac (running Sensei)")
+        hit("computer", 100, "This computer (running Sensei)")
     if gateway and dev.get("ip") == gateway:
         hit("router", 98, "Default gateway for this network")
     if "internetgatewaydevice" in dtypes:

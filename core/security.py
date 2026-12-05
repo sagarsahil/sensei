@@ -86,6 +86,7 @@ def compute(store, network):
             "router"))
 
     # DNS
+    host_label = network.get("hostLabel") or (store.data.get("posture") or {}).get("label") or "This computer"
     dns = network.get("dns") or []
     odd = [s for s in dns if s != gateway and not s.startswith(("fe80", "192.168.", "10.", "172."))]
     if odd:
@@ -94,37 +95,45 @@ def compute(store, network):
         unknown = [s for s in odd if s not in known]
         if unknown:
             findings.append(_f("dns-unknown", "high", "DNS goes to an unrecognised server",
-                               f"This Mac resolves names through {', '.join(unknown)}. DNS hijacking is a common malware trick.",
-                               "Check System Settings → Network → DNS, and the router's DNS settings.", category="network"))
+                               f"{host_label} resolves names through {', '.join(unknown)}. DNS hijacking is a common malware trick.",
+                               "Check this computer's DNS settings, and the router's DNS settings.", category="network"))
         else:
             findings.append(_f("dns-public", "info", "Custom DNS in use",
                                "DNS goes to " + ", ".join(f"{s} ({known[s]})" for s in odd) + ".", "No action needed.", category="network"))
 
-    # This Mac
+    # Host running Sensei
     p = store.data.get("posture") or {}
     self_dev = next((x for x in devices.values() if x.get("isSelf")), None)
     sid = self_dev["id"] if self_dev else None
+    host_label = p.get("label") or host_label
+    plat = p.get("platform") or network.get("platform") or ""
     if p:
-        if not p.get("firewall"):
-            findings.append(_f("mac-firewall", "medium", "This Mac's firewall is off",
-                               "Any service on this Mac that listens on all interfaces is reachable by every device on your Wi-Fi.",
-                               "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on", sid, category="mac"))
-        if not p.get("filevault"):
-            findings.append(_f("mac-filevault", "medium", "FileVault disk encryption is off",
-                               "If this Mac is lost or stolen, its data can be read.", "System Settings → Privacy & Security → FileVault.", sid, category="mac"))
-        if not p.get("sip"):
-            findings.append(_f("mac-sip", "high", "System Integrity Protection is disabled",
-                               "SIP protects macOS system files from tampering.", "Re-enable from Recovery: csrutil enable", sid, category="mac"))
-        if not p.get("gatekeeper"):
-            findings.append(_f("mac-gatekeeper", "medium", "Gatekeeper is disabled", "Unsigned apps can run without warning.",
-                               "sudo spctl --master-enable", sid, category="mac"))
+        if p.get("firewall") is False:
+            findings.append(_f("host-firewall", "medium", f"{host_label}'s firewall is off",
+                               f"Any service on {host_label} that listens on all interfaces is reachable by every device on your Wi-Fi.",
+                               p.get("fixFirewall") or "Turn on the system firewall.", sid, category="host"))
+        # macOS-only integrity checks
+        if plat == "darwin":
+            if p.get("filevault") is False:
+                findings.append(_f("mac-filevault", "medium", "FileVault disk encryption is off",
+                                   "If this Mac is lost or stolen, its data can be read.",
+                                   "System Settings → Privacy & Security → FileVault.", sid, category="host"))
+            if p.get("sip") is False:
+                findings.append(_f("mac-sip", "high", "System Integrity Protection is disabled",
+                                   "SIP protects macOS system files from tampering.",
+                                   "Re-enable from Recovery: csrutil enable", sid, category="host"))
+            if p.get("gatekeeper") is False:
+                findings.append(_f("mac-gatekeeper", "medium", "Gatekeeper is disabled",
+                                   "Unsigned apps can run without warning.",
+                                   "sudo spctl --master-enable", sid, category="host"))
         for l in p.get("listening", []):
             if l["exposed"] and l["port"] in RISKY_PORTS and RISKY_PORTS[l["port"]][0] == "high":
-                pass  # already reported via port scan of this Mac
-            elif l["exposed"] and l["process"].lower().startswith(("node", "python", "com.docke", "java", "ruby")):
-                findings.append(_f(f"mac-listen-{l['port']}", "low", f"{l['process']} on port {l['port']} is open to the network",
-                                   "Development servers usually only need to be reachable from this Mac.",
-                                   f"Start it bound to 127.0.0.1 (port {l['port']}).", sid, category="mac"))
+                pass  # already reported via port scan of this host
+            elif l["exposed"] and l["process"].lower().startswith(("node", "python", "python3", "com.docke", "java", "ruby")):
+                findings.append(_f(f"host-listen-{l['port']}", "low",
+                                   f"{l['process']} on port {l['port']} is open to the network",
+                                   f"Development servers usually only need to be reachable from {host_label}.",
+                                   f"Start it bound to 127.0.0.1 (port {l['port']}).", sid, category="host"))
 
     order = {"high": 0, "medium": 1, "low": 2, "info": 3}
     findings.sort(key=lambda f: (order[f["severity"]], f["title"]))

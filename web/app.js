@@ -94,7 +94,7 @@ const ADAPTER_META = {
   samsung: { label: "Samsung TV remote", icon: "tv" }, sonos: { label: "Sonos", icon: "speaker" }, airplay: { label: "AirPlay", icon: "streamer" },
   dlna: { label: "Cast media (DLNA)", icon: "play" }, roku: { label: "Roku remote", icon: "streamer" }, chromecast: { label: "Google Cast", icon: "streamer" },
   printer: { label: "Printer & scanner", icon: "printer" }, router: { label: "Router", icon: "router" }, kasa: { label: "Smart plug", icon: "plug" },
-  thismac: { label: "This Mac", icon: "computer" },
+  thismac: { label: "This computer", icon: "computer", dynamicLabel: true },
 };
 const RISKY = new Set([21, 23, 2323, 3389, 3306, 5432, 6379, 27017, 9200, 11211, 5555, 5900, 1883]);
 
@@ -225,7 +225,7 @@ function renderChrome() {
   const n = S.network || {};
   $("#net-card").innerHTML = `
     <div class="row"><span>Network</span><b>${esc(n.ssid || n.cidr || "—")}</b></div>
-    <div class="row"><span>This Mac</span><b>${esc(n.ip || "—")}</b></div>
+    <div class="row"><span>${esc(hostLabel())}</span><b>${esc(n.ip || "—")}</b></div>
     <div class="row"><span>Gateway</span><b>${esc(n.gateway || "—")}</b></div>
     <div class="row"><span>Public IP</span><b>${esc(S.router.externalIp || "—")}</b></div>`;
   const mon = S.settings.monitoring;
@@ -344,7 +344,14 @@ PAGE_RENDER.dashboard = () => {
   const gwLat = gw ? (gw.history || []).slice(-60).map((h) => h[2]) : [];
   const types = {};
   devs.forEach((d) => (types[d.type] = (types[d.type] || 0) + 1));
-  const banner = S.network.arpAvailable === false ? `<div class="banner">${ic("alert", 18)}<div><b>MAC addresses unavailable.</b> macOS is hiding the ARP table from this Python. Start Sensei with <code>/usr/bin/python3 sensei.py</code> (or the included <code>start.command</code>) for full device identification.</div></div>` : "";
+  const banners = [];
+  if (S.network.arpAvailable === false) {
+    banners.push(`<div class="banner">${ic("alert", 18)}<div><b>MAC addresses unavailable.</b> On macOS, start Sensei with <code>/usr/bin/python3 sensei.py</code> (or <code>start.command</code>) so the ARP table is readable. On Linux/Windows, ensure Sensei can read the neighbor/ARP table.</div></div>`);
+  }
+  if (S.network.mdnsAvailable === false) {
+    banners.push(`<div class="banner">${ic("info", 18)}<div><b>mDNS / Bonjour unavailable.</b> Device names from AirPlay, printers and similar services will be limited. On Linux install Avahi (<code>avahi-browse</code>); on Windows install Bonjour (Apple Bonjour Print Services) for best results. UPnP, ARP and port scans still work.</div></div>`);
+  }
+  const banner = banners.join("");
 
   const quick = devs.filter((d) => d.online && (d.adapters || []).some((a) => ["samsung", "sonos", "kasa", "airplay", "printer", "roku"].includes(a)));
   return `${banner}
@@ -463,34 +470,46 @@ PAGE_RENDER.devices = () => {
       `<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr>${th("name", "Device")}${th("type", "Type")}${th("ip", "IP")}${th("vendor", "Maker / MAC")}<th>Ports</th>${th("latency", "Latency")}${th("seen", "Seen")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`}`;
 };
 
+function hostLabel() {
+  return (S.posture && S.posture.label) || (S.network && S.network.hostLabel) || "This computer";
+}
+
 /* ---------------------------------------------------------------- security */
 PAGE_RENDER.security = () => {
   const c = sevCounts();
-  const cats = [["all", "All"], ["device", "Devices"], ["router", "Router"], ["mac", "This Mac"], ["network", "Network"], ["inventory", "Inventory"]];
-  const list = S.findings.filter((f) => ui.secCat === "all" || f.category === ui.secCat);
+  const hl = hostLabel();
+  const cats = [["all", "All"], ["device", "Devices"], ["router", "Router"], ["host", hl], ["network", "Network"], ["inventory", "Inventory"]];
+  const list = S.findings.filter((f) => ui.secCat === "all" || f.category === ui.secCat || (ui.secCat === "host" && f.category === "mac"));
   const p = S.posture || {};
-  const checks = [
-    ["firewall", "Firewall", "Blocks unsolicited incoming connections", "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on"],
-    ["stealth", "Stealth mode", "Doesn't answer pings or probes from strangers", "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on"],
-    ["filevault", "FileVault", "Encrypts the disk", "System Settings → Privacy & Security → FileVault"],
-    ["sip", "System Integrity Protection", "Protects system files", "csrutil enable (from Recovery)"],
-    ["gatekeeper", "Gatekeeper", "Only runs trusted apps", "sudo spctl --master-enable"],
-  ];
+  const checkRows = (p.checks && p.checks.length)
+    ? p.checks.map((ch) => [ch.key, ch.label, ch.ok, p.fixFirewall || ""])
+    : [
+        ["firewall", "Firewall", p.firewall, p.fixFirewall || ""],
+        ["stealth", "Stealth mode", p.stealth, ""],
+        ["filevault", "FileVault", p.filevault, ""],
+        ["sip", "SIP", p.sip, ""],
+        ["gatekeeper", "Gatekeeper", p.gatekeeper, ""],
+      ].filter(([, , ok]) => ok !== null && ok !== undefined);
   const exposed = (p.listening || []).filter((l) => l.exposed);
   return `<div class="grid" style="grid-template-columns:320px 1fr;align-items:start">
     <div>
       <div class="card"><div class="ring-wrap">${ring(S.score ?? 100, 110, 10)}<div><div class="muted small">Security score</div><div style="font-size:28px;font-weight:700">Grade ${esc(S.grade || "—")}</div>
         <div class="row wrap mt-s" style="gap:5px"><span class="badge high">${c.high} high</span><span class="badge medium">${c.medium} med</span><span class="badge low">${c.low} low</span><span class="badge">${c.info} info</span></div></div></div>
-        <p class="small muted" style="margin:14px 0 0">The score drops 15 points per high, 7 per medium and 2 per low finding. Sensei checks open ports, router port forwards, DNS, new and unidentified devices, and this Mac's protections. It can't look inside other devices for malware.</p></div>
-      <div class="card mt"><div class="card-h">${ic("computer", 16)}<h3>This Mac</h3><span class="sub">${p.updated ? ago(p.updated) : ""}</span></div>
-        ${checks.map(([k, name, desc, fix]) => `<div class="check">${p[k] ? `<span class="ok-i">${ic("check", 17, 2.5)}</span>` : `<span class="bad-i">${ic("x", 17, 2.5)}</span>`}
-          <div style="flex:1"><div>${name}</div><div class="small muted">${p[k] ? desc : fix.startsWith("sudo") ? "Off. Copy the Terminal command to turn it on." : esc(fix)}</div></div>${!p[k] && fix.startsWith("sudo") ? `<button class="btn sm" data-act="copy" data-text="${esc(fix)}" title="${esc(fix)}">${ic("copy", 13)} Copy fix</button>` : ""}</div>`).join("")}
+        <p class="small muted" style="margin:14px 0 0">The score drops 15 points per high, 7 per medium and 2 per low finding. Sensei checks open ports, router port forwards, DNS, new and unidentified devices, and this computer's basic protections. It can't look inside other devices for malware.</p></div>
+      <div class="card mt"><div class="card-h">${ic("computer", 16)}<h3>${esc(hl)}</h3><span class="sub">${p.updated ? ago(p.updated) : ""}</span></div>
+        ${checkRows.map(([k, name, ok, fix]) => {
+          const known = ok === true || ok === false;
+          const icon = !known ? `<span class="muted">${ic("info", 17)}</span>` : ok ? `<span class="ok-i">${ic("check", 17, 2.5)}</span>` : `<span class="bad-i">${ic("x", 17, 2.5)}</span>`;
+          const hint = !known ? "Not checked on this platform" : ok ? "On" : (fix || "Off");
+          const copy = (!ok && fix && (fix.startsWith("sudo") || fix.startsWith("csrutil"))) ? `<button class="btn sm" data-act="copy" data-text="${esc(fix)}" title="${esc(fix)}">${ic("copy", 13)} Copy fix</button>` : "";
+          return `<div class="check">${icon}<div style="flex:1"><div>${esc(name)}</div><div class="small muted">${esc(hint)}</div></div>${copy}</div>`;
+        }).join("")}
         ${exposed.length ? `<hr class="sep"><div class="lbl" style="font-size:11px;color:var(--text-3);font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px">Open to the network</div>
           ${exposed.map((l) => `<div class="row small" style="padding:4px 0"><span class="port ${RISKY.has(l.port) ? "risk" : ""}">${l.port}</span><span>${esc(l.process)}</span><span class="muted">${esc(l.service)}</span></div>`).join("")}` : ""}
       </div>
     </div>
     <div>
-      <div class="row wrap mb" style="gap:6px">${cats.map(([k, l]) => { const n = k === "all" ? S.findings.length : S.findings.filter((f) => f.category === k).length; return `<span class="chip ${ui.secCat === k ? "on" : ""}" data-act="sec-cat" data-k="${k}">${l} <span class="n">${n}</span></span>`; }).join("")}</div>
+      <div class="row wrap mb" style="gap:6px">${cats.map(([k, l]) => { const n = k === "all" ? S.findings.length : S.findings.filter((f) => f.category === k || (k === "host" && f.category === "mac")).length; return `<span class="chip ${ui.secCat === k ? "on" : ""}" data-act="sec-cat" data-k="${k}">${esc(l)} <span class="n">${n}</span></span>`; }).join("")}</div>
       ${list.map(findingCard).join("") || `<div class="card empty">${ic("shieldok", 40, 1.5)}<h3>Nothing here</h3><div>No findings in this category.</div></div>`}
     </div></div>`;
 };
@@ -550,7 +569,7 @@ PAGE_RENDER.settings = () => {
       <p><b style="color:var(--text)">Discovery.</b> A ping sweep of ${esc(S.network.cidr || "your subnet")}, the ARP table (hardware addresses), reverse DNS from your router, Bonjour/mDNS service browsing, UPnP/SSDP device descriptions, and a light TCP port check. Device type is inferred from all of that; the evidence is shown on each device.</p>
       <p><b style="color:var(--text)">Control.</b> Samsung TVs (secure WebSocket on port 8002, needs one-time approval on the TV), Sonos (UPnP), AirPlay 1 receivers, DLNA renderers, Roku, TP-Link Kasa plugs, IPP printers and eSCL scanners, and your router's UPnP port forwards. Cloud-only devices (Blink, myQ, Nest, Echo) are identified but can't be controlled locally.</p>
       <p><b style="color:var(--text)">Privacy.</b> Sensei listens only on 127.0.0.1 by default and every API call needs this session's token. Nothing leaves your network except the optional vendor database download. Runtime data lives in <code>data/</code> (gitignored); copy <code>config.example.json</code> to <code>config.json</code> to tune scans and adapters.</p>
-      <p><b style="color:var(--text)">Limits.</b> Sensei sees what devices advertise; it can't inspect them for malware. Admin changes to this Mac need your password, so Sensei shows the command instead of running it.</p></div></div>
+      <p><b style="color:var(--text)">Limits.</b> Sensei sees what devices advertise; it can't inspect them for malware. Admin changes to this computer need your password, so Sensei shows the command instead of running it. mDNS is best-effort on Linux (Avahi) and Windows (Bonjour).</p></div></div>
   </div>`;
 };
 
@@ -1005,11 +1024,21 @@ CTL.roku = (i) => {
 CTL.chromecast = (i) => `<div class="kv small">${[["Name", i.name], ["Model", i.model], ["Status", i.status]].map(([a, b]) => `<div class="k">${a}</div><div class="v">${esc(b || "—")}</div>`).join("")}</div><p class="small muted">${esc(i.note)}</p>`;
 CTL.thismac = (i) => {
   const rows = (i.listening || []);
-  return `<div class="row wrap">${[["firewall", "Firewall"], ["stealth", "Stealth"], ["filevault", "FileVault"], ["sip", "SIP"], ["gatekeeper", "Gatekeeper"]].map(([k2, l]) => `<span class="badge ${i[k2] ? "ok" : "bad"}">${ic(i[k2] ? "check" : "x", 11, 3)} ${l}</span>`).join("")}</div>
+  const checks = (i.checks && i.checks.length)
+    ? i.checks
+    : [["firewall", "Firewall"], ["stealth", "Stealth"], ["filevault", "FileVault"], ["sip", "SIP"], ["gatekeeper", "Gatekeeper"]]
+        .map(([k2, l]) => ({ key: k2, label: l, ok: i[k2] }))
+        .filter((ch) => ch.ok !== null && ch.ok !== undefined);
+  const badges = checks.map((ch) => {
+    if (ch.ok !== true && ch.ok !== false) return `<span class="badge">${esc(ch.label)}</span>`;
+    return `<span class="badge ${ch.ok ? "ok" : "bad"}">${ic(ch.ok ? "check" : "x", 11, 3)} ${esc(ch.label)}</span>`;
+  }).join("");
+  const fix = i.fixFirewall;
+  return `<div class="row wrap">${badges}</div>
     <div class="card-h mt"><h3>Listening services</h3><span class="sub">${rows.filter((r) => r.exposed).length} open to the network</span></div>
     <table class="tbl"><thead><tr><th>Port</th><th>Process</th><th>Bound to</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td><span class="port ${r.exposed && RISKY.has(r.port) ? "risk" : ""}">${r.port}</span></td>
       <td>${esc(r.process)} <span class="muted small">${esc(r.service)}</span></td><td class="mono small">${esc(r.address)}</td><td>${r.exposed ? '<span class="badge warn">network</span>' : '<span class="badge">local only</span>'}</td></tr>`).join("")}</tbody></table>
-    ${!i.firewall ? `<label class="lbl mt">Turn the firewall on (paste into Terminal)</label><div class="pre">sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on<button class="btn sm ghost cp" data-act="copy" data-text="sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on">${ic("copy", 13)}</button></div>` : ""}`;
+    ${i.firewall === false && fix ? `<label class="lbl mt">Turn the firewall on</label><div class="pre">${esc(fix)}${/^sudo |^csrutil /.test(fix) ? `<button class="btn sm ghost cp" data-act="copy" data-text="${esc(fix)}">${ic("copy", 13)}</button>` : ""}</div>` : ""}`;
 };
 
 /* ================================================================ command palette */

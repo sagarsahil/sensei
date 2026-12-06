@@ -76,9 +76,9 @@ function ic(name, size = 16, sw = 2) {
 }
 
 const TYPE_COLOR = {
-  router: "#8b5cf6", network: "#a78bfa", tv: "#3b82f6", streamer: "#06b6d4", speaker: "#f59e0b", camera: "#f43f5e",
-  printer: "#64748b", computer: "#6366f1", phone: "#10b981", tablet: "#14b8a6", wearable: "#ec4899", smarthome: "#f97316",
-  plug: "#eab308", game: "#84cc16", nas: "#0ea5e9", server: "#0ea5e9", unknown: "#94a3b8",
+  router: "#0f6e6a", network: "#3d8b84", tv: "#3a6ea5", streamer: "#2f8f9d", speaker: "#c47a1a", camera: "#c4474a",
+  printer: "#6b7885", computer: "#4a6fa5", phone: "#2f9e6b", tablet: "#3d9a8a", wearable: "#b65d7a", smarthome: "#c45c26",
+  plug: "#b0892c", game: "#6a8f3d", nas: "#3a7ca5", server: "#3a7ca5", unknown: "#8b949e",
 };
 const TYPE_ORDER = ["router", "network", "computer", "phone", "tablet", "wearable", "tv", "streamer", "speaker", "camera", "smarthome", "plug", "printer", "game", "nas", "server", "unknown"];
 const SVC_NAMES = {
@@ -201,15 +201,15 @@ function confirmDialog(title, text, { ok = "Continue", danger = false } = {}) {
 
 /* ================================================================ chrome */
 const PAGES = [
-  { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+  { id: "dashboard", label: "Home", icon: "dashboard" },
   { id: "devices", label: "Devices", icon: "list" },
-  { id: "map", label: "Network map", icon: "map" },
+  { id: "map", label: "Map", icon: "map" },
   { id: "security", label: "Security", icon: "shield" },
   { id: "activity", label: "Activity", icon: "activity" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 function applyTheme() {
-  const t = S.settings.theme || localStorage.getItem("nm-theme") || "dark";
+  const t = S.settings.theme || localStorage.getItem("nm-theme") || "light";
   document.documentElement.dataset.theme = t;
   $("#theme-btn").innerHTML = ic(t === "dark" ? "sun" : "moon", 17);
 }
@@ -224,21 +224,21 @@ function renderChrome() {
   $("#nav").innerHTML = PAGES.map((p) => `<a class="nav-item ${ui.page === p.id ? "active" : ""}" href="#/${p.id}">${ic(p.icon, 17)}<span>${p.label}</span>${badges[p.id] || ""}</a>`).join("");
   const n = S.network || {};
   $("#net-card").innerHTML = `
-    <div class="row"><span>Network</span><b>${esc(n.ssid || n.cidr || "—")}</b></div>
+    <div class="row"><span>Wi‑Fi</span><b>${esc(n.ssid || n.cidr || "—")}</b></div>
     <div class="row"><span>${esc(hostLabel())}</span><b>${esc(n.ip || "—")}</b></div>
-    <div class="row"><span>Gateway</span><b>${esc(n.gateway || "—")}</b></div>
-    <div class="row"><span>Public IP</span><b>${esc(S.router.externalIp || "—")}</b></div>`;
+    <div class="row"><span>Router</span><b>${esc(n.gateway || "—")}</b></div>
+    <div class="row"><span>Public</span><b>${esc(S.router.externalIp || "—")}</b></div>`;
   const mon = S.settings.monitoring;
   $("#live").innerHTML = ui.connected
-    ? `<span class="dot ok ${mon ? "pulse" : ""}"></span> ${mon ? "Live monitoring" : "Connected"} <span class="muted" style="margin-left:auto">${S.lastScan ? ago(S.lastScan) : ""}</span>`
+    ? `<span class="dot ok ${mon ? "pulse" : ""}"></span> ${mon ? "Watching" : "Connected"} <span class="muted" style="margin-left:auto">${S.lastScan ? ago(S.lastScan) : ""}</span>`
     : `<span class="dot warn"></span> Reconnecting…`;
-  $("#search-btn").innerHTML = `${ic("search", 15)}<span>Search devices, actions…</span><kbd>⌘K</kbd>`;
+  $("#search-btn").innerHTML = `${ic("search", 15)}<span>Search</span><kbd>⌘K</kbd>`;
   renderScanUI();
 }
 function renderScanUI() {
   const sc = S.scan || {};
   const btn = $("#scan-btn");
-  btn.innerHTML = sc.running ? `${ic("refresh", 15).replace('class="i"', 'class="i spin"')} ${esc(sc.label || "Scanning")}… ${sc.progress || 0}%` : `${ic("scan", 15)} Scan network`;
+  btn.innerHTML = sc.running ? `${ic("refresh", 15).replace('class="i"', 'class="i spin"')} ${sc.progress || 0}%` : `${ic("scan", 15)} Scan`;
   btn.disabled = !!sc.running;
   const p = $("#progress");
   p.style.width = (sc.running ? sc.progress || 3 : 100) + "%";
@@ -288,12 +288,12 @@ function renderPage(soft) {
 function pageSubtitle() {
   const on = S.devices.filter((d) => d.online).length;
   switch (ui.page) {
-    case "dashboard": return `${on} of ${S.devices.length} devices online · last scan ${ago(S.lastScan)}`;
-    case "devices": return `Everything Sensei has seen on ${S.network.cidr || "your network"}`;
-    case "map": return "Logical view of your network, grouped by device type";
-    case "security": return `${S.findings.length} findings · score ${S.score ?? "—"}/100`;
-    case "activity": return "Joins, departures, scans and actions";
-    case "settings": return "Monitoring, data and exports";
+    case "dashboard": return on ? `${on} online · updated ${ago(S.lastScan)}` : "A calm view of what’s on your network";
+    case "devices": return "Everyone and everything connected at home";
+    case "map": return "A simple map of how things sit together";
+    case "security": return S.findings.length ? `${S.findings.length} things to review` : "Quiet for now";
+    case "activity": return "What changed recently";
+    case "settings": return "Preferences and exports";
   }
   return "";
 }
@@ -306,9 +306,9 @@ function ring(score, size = 92, stroke = 9) {
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--panel-2)" stroke-width="${stroke}"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${stroke}" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${size / 2} ${size / 2})" style="transition:stroke-dashoffset .6s"/>
-    <text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="${size / 3.6}" font-weight="700">${score}</text></svg>`;
+    <text x="50%" y="52%" text-anchor="middle" dominant-baseline="middle" fill="var(--text)" font-size="${size / 3.6}" font-weight="600" font-family="Fraunces, Georgia, serif">${score}</text></svg>`;
 }
-function sparkline(values, { w = 300, h = 46, color = "#7c8cff", fill = true } = {}) {
+function sparkline(values, { w = 300, h = 46, color = "#0f6e6a", fill = true } = {}) {
   const v = values.filter((x) => x != null);
   if (v.length < 4) return "";
   const max = Math.max(...v) * 1.15 || 1, min = 0;
@@ -334,9 +334,9 @@ function onlineSeries() {
 PAGE_RENDER.dashboard = () => {
   const devs = S.devices, online = devs.filter((d) => d.online);
   if (!devs.length) {
-    return `<div class="card empty" style="padding:70px">${ic("scan", 40, 1.5)}<h2 style="margin:6px 0">${S.scan.running ? "Scanning your network…" : "No devices yet"}</h2>
-      <p class="muted">${S.scan.running ? esc(S.scan.label || "") + " · " + (S.scan.progress || 0) + "%" : "Run a scan to discover everything on your network."}</p>
-      ${S.scan.running ? "" : `<button class="btn primary lg" data-act="scan">${ic("scan", 16)} Scan network</button>`}</div>`;
+    return `<div class="card empty" style="padding:70px">${ic("scan", 40, 1.5)}<h2 style="margin:6px 0">${S.scan.running ? "Looking around…" : "Your network is quiet"}</h2>
+      <p class="muted">${S.scan.running ? esc(S.scan.label || "") + " · " + (S.scan.progress || 0) + "%" : "Scan once to see every device at home."}</p>
+      ${S.scan.running ? "" : `<button class="btn primary lg" data-act="scan">${ic("scan", 16)} Scan now</button>`}</div>`;
   }
   const newToday = devs.filter((d) => Date.now() / 1000 - (d.firstSeen || 0) < 86400 && S.events.some((e) => e.kind === "device_new" && e.device === d.id));
   const c = sevCounts();
@@ -356,35 +356,35 @@ PAGE_RENDER.dashboard = () => {
   const quick = devs.filter((d) => d.online && (d.adapters || []).some((a) => ["samsung", "sonos", "kasa", "airplay", "printer", "roku"].includes(a)));
   return `${banner}
   <div class="grid g4">
-    <div class="card kpi"><div class="lbl2">${ic("list", 14)} Devices online</div><div class="val">${online.length}<small> / ${devs.length}</small></div>
-      <div class="foot">${newToday.length ? `<span class="badge warn">${newToday.length} new today</span>` : "No new devices today"}</div>${sparkline(onlineSeries(), { color: "#22d3ee" })}</div>
+    <div class="card kpi"><div class="lbl2">${ic("list", 14)} Online now</div><div class="val">${online.length}<small> / ${devs.length}</small></div>
+      <div class="foot">${newToday.length ? `<span class="badge warn">${newToday.length} new today</span>` : "Nothing new today"}</div>${sparkline(onlineSeries(), { color: "#0f6e6a" })}</div>
     <div class="card kpi" style="flex-direction:row;align-items:center;gap:16px;cursor:pointer" data-act="nav" data-page="security">${ring(S.score ?? 100)}
-      <div><div class="lbl2">${ic("shield", 14)} Security score</div><div class="val" style="font-size:24px">Grade ${esc(S.grade || "—")}</div>
+      <div><div class="lbl2">${ic("shield", 14)} Health</div><div class="val" style="font-size:24px">Grade ${esc(S.grade || "—")}</div>
       <div class="foot row wrap" style="gap:5px">${c.high ? `<span class="badge high">${c.high} high</span>` : ""}${c.medium ? `<span class="badge medium">${c.medium} medium</span>` : ""}${c.low ? `<span class="badge low">${c.low} low</span>` : ""}${!c.high && !c.medium && !c.low ? '<span class="badge ok">All clear</span>' : ""}</div></div></div>
-    <div class="card kpi"><div class="lbl2">${ic("globe", 14)} Internet</div><div class="val" style="font-size:22px">${esc(S.router.externalIp || "—")}</div>
-      <div class="foot">${S.router.status ? `<span class="badge ${S.router.status === "Connected" ? "ok" : "warn"}">${esc(S.router.status)}</span> · router up ${dur(S.router.uptime)}` : "Router doesn't report WAN status"}</div></div>
-    <div class="card kpi"><div class="lbl2">${ic("activity", 14)} Gateway latency</div><div class="val">${gw && gw.latency != null ? gw.latency : "—"}<small> ms</small></div>
-      <div class="foot">${esc(S.network.gateway || "")}</div>${sparkline(gwLat, { color: "#7c8cff" })}</div>
+    <div class="card kpi"><div class="lbl2">${ic("globe", 14)} Outside</div><div class="val" style="font-size:22px">${esc(S.router.externalIp || "—")}</div>
+      <div class="foot">${S.router.status ? `<span class="badge ${S.router.status === "Connected" ? "ok" : "warn"}">${esc(S.router.status)}</span> · up ${dur(S.router.uptime)}` : "Waiting on the router"}</div></div>
+    <div class="card kpi"><div class="lbl2">${ic("activity", 14)} To the router</div><div class="val">${gw && gw.latency != null ? gw.latency : "—"}<small> ms</small></div>
+      <div class="foot">${esc(S.network.gateway || "")}</div>${sparkline(gwLat, { color: "#0f6e6a" })}</div>
   </div>
 
-  ${quick.length ? `<div class="card mt"><div class="card-h">${ic("zap", 16)}<h3>Quick controls</h3><span class="sub">Devices Sensei can control</span></div>
+  ${quick.length ? `<div class="card mt"><div class="card-h">${ic("zap", 16)}<h3>At a glance</h3><span class="sub">Things you can control</span></div>
     <div class="quick">${quick.map(quickCard).join("")}</div></div>` : ""}
 
   <div class="grid g-dash mt">
-    <div class="card"><div class="card-h">${ic("grid", 16)}<h3>Device types</h3><span class="sub">${devs.length} known</span>
+    <div class="card"><div class="card-h">${ic("grid", 16)}<h3>Around the house</h3><span class="sub">${devs.length} devices</span>
       <div class="right"><button class="btn sm ghost" data-act="nav" data-page="map">${ic("map", 14)} Map</button></div></div>
       <div class="type-grid">${TYPE_ORDER.filter((t) => types[t]).map((t) => `<div class="type-tile" data-act="filter-type" data-type="${t}">
         <div class="dev-ic" style="background:${TYPE_COLOR[t]}1f;color:${TYPE_COLOR[t]}">${ic(t, 17)}</div><div><div class="n">${types[t]}</div><div class="t">${esc(typeLabel(t))}</div></div></div>`).join("")}</div>
     </div>
-    <div class="card"><div class="card-h">${ic("shield", 16)}<h3>Top findings</h3><div class="right"><a href="#/security" class="small">View all</a></div></div>
+    <div class="card"><div class="card-h">${ic("shield", 16)}<h3>Worth a look</h3><div class="right"><a href="#/security" class="small">See all</a></div></div>
       ${S.findings.filter((f) => f.severity !== "info").slice(0, 4).map((f) => `<div class="feed-item"><div class="feed-ic ${f.severity === "high" ? "error" : f.severity === "medium" ? "warn" : ""}">${ic("alert", 14)}</div>
-        <div class="feed-msg"><div>${esc(f.title)}</div><div class="small muted">${esc(f.fix).slice(0, 90)}</div></div><span class="badge ${f.severity}">${f.severity}</span></div>`).join("") || `<div class="empty">${ic("shieldok", 30)}<div>Nothing to fix</div></div>`}
+        <div class="feed-msg"><div>${esc(f.title)}</div><div class="small muted">${esc(f.fix).slice(0, 90)}</div></div><span class="badge ${f.severity}">${f.severity}</span></div>`).join("") || `<div class="empty">${ic("shieldok", 30)}<div>Looking good</div></div>`}
     </div>
   </div>
   <div class="grid g2 mt">
-    <div class="card"><div class="card-h">${ic("activity", 16)}<h3>Recent activity</h3><div class="right"><a href="#/activity" class="small">View all</a></div></div>
+    <div class="card"><div class="card-h">${ic("activity", 16)}<h3>Recently</h3><div class="right"><a href="#/activity" class="small">See all</a></div></div>
       <div class="feed">${feedItems(S.events.slice(-7).reverse())}</div></div>
-    <div class="card"><div class="card-h">${ic("clock", 16)}<h3>Slowest responders</h3><span class="sub">ping latency</span></div>
+    <div class="card"><div class="card-h">${ic("clock", 16)}<h3>Taking their time</h3><span class="sub">Response time</span></div>
       ${online.filter((d) => d.latency != null).sort((a, b) => b.latency - a.latency).slice(0, 6).map((d) => `<div class="feed-item" style="align-items:center;cursor:pointer" data-act="open" data-id="${d.id}">
         ${devIcon(d)}<div class="feed-msg"><div>${esc(d.name)}</div><div class="small muted">${esc(d.ip)}</div></div>
         <div class="bar" style="max-width:120px"><i style="width:${Math.min(100, d.latency / 3)}%"></i></div><span class="lat ${latClass(d.latency)}" style="width:62px;text-align:right">${d.latency} ms</span></div>`).join("") || '<div class="empty">No latency data yet</div>'}
@@ -467,7 +467,7 @@ PAGE_RENDER.devices = () => {
       ${TYPE_ORDER.filter((t) => counts[t]).map((t) => `<span class="chip ${f.type === t ? "on" : ""}" data-act="filter-type" data-type="${t}"><span style="color:${TYPE_COLOR[t]}">${ic(t, 13)}</span>${esc(typeLabel(t))} <span class="n">${counts[t]}</span></span>`).join("")}
     </div>
     ${!list.length ? `<div class="card empty">${ic("search", 32, 1.5)}<div>No devices match</div></div>` : f.view === "grid" ? `<div class="dev-grid">${cards}</div>` :
-      `<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr>${th("name", "Device")}${th("type", "Type")}${th("ip", "IP")}${th("vendor", "Maker / MAC")}<th>Ports</th>${th("latency", "Latency")}${th("seen", "Seen")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`}`;
+      `<div class="card" style="padding:0;overflow:hidden"><table class="tbl"><thead><tr>${th("name", "Name")}${th("type", "Kind")}${th("ip", "Address")}${th("vendor", "Maker")}<th>Ports</th>${th("latency", "Speed")}${th("seen", "Last seen")}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`}`;
 };
 
 function hostLabel() {
@@ -493,9 +493,9 @@ PAGE_RENDER.security = () => {
   const exposed = (p.listening || []).filter((l) => l.exposed);
   return `<div class="grid" style="grid-template-columns:320px 1fr;align-items:start">
     <div>
-      <div class="card"><div class="ring-wrap">${ring(S.score ?? 100, 110, 10)}<div><div class="muted small">Security score</div><div style="font-size:28px;font-weight:700">Grade ${esc(S.grade || "—")}</div>
-        <div class="row wrap mt-s" style="gap:5px"><span class="badge high">${c.high} high</span><span class="badge medium">${c.medium} med</span><span class="badge low">${c.low} low</span><span class="badge">${c.info} info</span></div></div></div>
-        <p class="small muted" style="margin:14px 0 0">The score drops 15 points per high, 7 per medium and 2 per low finding. Sensei checks open ports, router port forwards, DNS, new and unidentified devices, and this computer's basic protections. It can't look inside other devices for malware.</p></div>
+      <div class="card"><div class="ring-wrap">${ring(S.score ?? 100, 110, 10)}<div><div class="muted small">Network health</div><div style="font-family:var(--display);font-size:28px;font-weight:600;letter-spacing:-0.03em">Grade ${esc(S.grade || "—")}</div>
+        <div class="row wrap mt-s" style="gap:5px"><span class="badge high">${c.high} high</span><span class="badge medium">${c.medium} medium</span><span class="badge low">${c.low} low</span><span class="badge">${c.info} notes</span></div></div></div>
+        <p class="small muted" style="margin:14px 0 0">A quick read of open doors, odd DNS, new devices, and this computer’s basics. Sensei can’t see inside other gadgets for malware.</p></div>
       <div class="card mt"><div class="card-h">${ic("computer", 16)}<h3>${esc(hl)}</h3><span class="sub">${p.updated ? ago(p.updated) : ""}</span></div>
         ${checkRows.map(([k, name, ok, fix]) => {
           const known = ok === true || ok === false;
@@ -510,7 +510,7 @@ PAGE_RENDER.security = () => {
     </div>
     <div>
       <div class="row wrap mb" style="gap:6px">${cats.map(([k, l]) => { const n = k === "all" ? S.findings.length : S.findings.filter((f) => f.category === k || (k === "host" && f.category === "mac")).length; return `<span class="chip ${ui.secCat === k ? "on" : ""}" data-act="sec-cat" data-k="${k}">${esc(l)} <span class="n">${n}</span></span>`; }).join("")}</div>
-      ${list.map(findingCard).join("") || `<div class="card empty">${ic("shieldok", 40, 1.5)}<h3>Nothing here</h3><div>No findings in this category.</div></div>`}
+      ${list.map(findingCard).join("") || `<div class="card empty">${ic("shieldok", 40, 1.5)}<h3>All quiet</h3><div>Nothing to review in this category.</div></div>`}
     </div></div>`;
 };
 function findingCard(f) {
@@ -546,14 +546,14 @@ PAGE_RENDER.settings = () => {
   const sw = (k) => `<div class="switch ${s[k] ? "on" : ""}" data-act="setting-toggle" data-k="${k}"></div>`;
   const notif = "Notification" in window ? Notification.permission : "unsupported";
   return `<div class="grid g2" style="align-items:start">
-    <div class="card"><div class="card-h">${ic("activity", 16)}<h3>Monitoring</h3></div>
-      <div class="check"><div style="flex:1"><div>Background monitoring</div><div class="small muted">Re-scan on a schedule and track who's online while Sensei is running</div></div>${sw("monitoring")}</div>
-      <div class="check"><div style="flex:1"><div>Full scan every</div><div class="small muted">Discovery, names, services and ports</div></div>
+    <div class="card"><div class="card-h">${ic("activity", 16)}<h3>Keep an eye out</h3></div>
+      <div class="check"><div style="flex:1"><div>Stay watching</div><div class="small muted">Quietly re-check the network while Sensei is open</div></div>${sw("monitoring")}</div>
+      <div class="check"><div style="flex:1"><div>Full scan every</div><div class="small muted">Names, services, and open doors</div></div>
         <select class="input" style="width:130px" data-change="setting" data-k="scanIntervalMin">${[5, 10, 15, 30, 60].map((m) => `<option value="${m}" ${+s.scanIntervalMin === m ? "selected" : ""}>${m} minutes</option>`).join("")}</select></div>
-      <div class="check"><div style="flex:1"><div>Presence checks every</div><div class="small muted">Quick pings for latency and online status</div></div>
+      <div class="check"><div style="flex:1"><div>Quick check every</div><div class="small muted">Who’s still around</div></div>
         <select class="input" style="width:130px" data-change="setting" data-k="presenceIntervalSec">${[30, 60, 120, 300].map((m) => `<option value="${m}" ${+s.presenceIntervalSec === m ? "selected" : ""}>${m < 60 ? m + " seconds" : m / 60 + " minute" + (m > 60 ? "s" : "")}</option>`).join("")}</select></div>
-      <div class="check"><div style="flex:1"><div>Light port fingerprint</div><div class="small muted">Check ~35 common ports on each device during scans</div></div>${sw("quickPorts")}</div>
-      <div class="check"><div style="flex:1"><div>Alert on new devices</div><div class="small muted">Browser notification: ${esc(notif)}</div></div>
+      <div class="check"><div style="flex:1"><div>Peek at open ports</div><div class="small muted">A light check during each scan</div></div>${sw("quickPorts")}</div>
+      <div class="check"><div style="flex:1"><div>Tell me about newcomers</div><div class="small muted">Browser alerts: ${esc(notif)}</div></div>
         ${notif === "default" ? `<button class="btn sm" data-act="notif-perm">Allow</button>` : ""}${sw("notifyNewDevices")}</div>
     </div>
     <div class="card"><div class="card-h">${ic("download", 16)}<h3>Reports & data</h3></div>
@@ -564,7 +564,7 @@ PAGE_RENDER.settings = () => {
         ${S.shares && S.shares.length ? `<button class="btn sm" data-act="media-stop">Stop sharing</button>` : ""}</div>
       <div class="check"><div style="flex:1"><div>Reset Sensei</div><div class="small muted">Forget all devices, names, tags and history, then re-scan</div></div><button class="btn sm danger" data-act="reset">Reset</button></div>
     </div>
-    <div class="card" style="grid-column:1/-1"><div class="card-h">${ic("info", 16)}<h3>How Sensei works</h3></div>
+    <div class="card" style="grid-column:1/-1"><div class="card-h">${ic("info", 16)}<h3>A little about Sensei</h3></div>
       <div class="small muted" style="columns:2;column-gap:32px">
       <p><b style="color:var(--text)">Discovery.</b> A ping sweep of ${esc(S.network.cidr || "your subnet")}, the ARP table (hardware addresses), reverse DNS from your router, Bonjour/mDNS service browsing, UPnP/SSDP device descriptions, and a light TCP port check. Device type is inferred from all of that; the evidence is shown on each device.</p>
       <p><b style="color:var(--text)">Control.</b> Samsung TVs (secure WebSocket on port 8002, needs one-time approval on the TV), Sonos (UPnP), AirPlay 1 receivers, DLNA renderers, Roku, TP-Link Kasa plugs, IPP printers and eSCL scanners, and your router's UPnP port forwards. Cloud-only devices (Blink, myQ, Nest, Echo) are identified but can't be controlled locally.</p>
@@ -1047,7 +1047,7 @@ function openPalette() {
   const items = () => {
     const q = $("#pal-q").value.trim().toLowerCase();
     const acts = [
-      { label: "Scan network now", icon: "scan", run: () => startScan() },
+      { label: "Scan now", icon: "scan", run: () => startScan() },
       ...PAGES.map((p) => ({ label: `Go to ${p.label}`, icon: p.icon, run: () => go(p.id) })),
       { label: "Download network report", icon: "download", run: () => (location.href = `/api/report.html?t=${TOKEN}`) },
       { label: "Toggle light / dark theme", icon: "sun", run: toggleTheme },

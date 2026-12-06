@@ -111,7 +111,9 @@ def make_handler(app, token, port, bind="127.0.0.1"):
                 body = f.read()
             if name == "index.html":
                 body = body.replace(b"__SENSEI_TOKEN__", token.encode())
-            csp = ("default-src 'self'; img-src 'self' http: https: data: blob:; style-src 'self' 'unsafe-inline'; "
+            csp = ("default-src 'self'; img-src 'self' http: https: data: blob:; "
+                   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                   "font-src 'self' https://fonts.gstatic.com data:; "
                    "script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
             self._send(200, body, ctype, {"Content-Security-Policy": csp})
 

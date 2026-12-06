@@ -14,7 +14,7 @@ DEFAULT_SETTINGS = {
     "presenceIntervalSec": 60,   # latency/presence pings
     "quickPorts": True,          # light port fingerprint during scans
     "notifyNewDevices": True,
-    "theme": "dark",
+    "theme": "light",
 }
 
 MAX_EVENTS = 1000

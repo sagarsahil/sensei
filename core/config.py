@@ -15,7 +15,7 @@ DEFAULTS = {
     "cidr_override": None,
     "monitoring": True,
     "notify_new_devices": True,
-    "theme": "dark",
+    "theme": "light",
     "scan": {
         "interval_min": 15,
         "presence_interval_sec": 60,

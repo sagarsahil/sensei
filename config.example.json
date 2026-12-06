@@ -8,7 +8,7 @@
   "cidr_override": null,
   "monitoring": true,
   "notify_new_devices": true,
-  "theme": "dark",
+  "theme": "light",
   "scan": {
     "interval_min": 15,
     "presence_interval_sec": 60,
